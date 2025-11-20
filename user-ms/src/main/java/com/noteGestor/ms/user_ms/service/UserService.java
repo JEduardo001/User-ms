@@ -6,10 +6,14 @@ import com.noteGestor.ms.user_ms.dto.DtoResponseApi;
 import com.noteGestor.ms.user_ms.dto.DtoUser;
 import com.noteGestor.ms.user_ms.entity.UserEntity;
 import com.noteGestor.ms.user_ms.exception.customException.ExceptionNotUserFound;
+import com.noteGestor.ms.user_ms.exception.customException.ExceptionUserUsernameAlreadyExist;
 import com.noteGestor.ms.user_ms.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClient;
+
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Service
 public class UserService {
@@ -18,22 +22,26 @@ public class UserService {
     private final AuthClientMS authClientMS;
     private final ObjectMapper mapper;
 
-
-
     public UserService(UserRepository userRepository,AuthClientMS authClientMS,ObjectMapper mapper){
         this.userRepository = userRepository;
         this.authClientMS = authClientMS;
         this.mapper = mapper;
     }
 
-    public DtoUser getUserById(Long idUser){
-        //llamar a l otro ms para obtener los demas datos del usuario.
-        DtoResponseApi response = authClientMS.getUser(idUser);
-        return mapper.convertValue(response.getData(), DtoUser.class);
+    public Set<Long> getNotes(String username){
+        UserEntity user = userRepository.findByUsername(username).orElseThrow(ExceptionNotUserFound::new);
+        return user.getNotesId();
+    }
 
-        //cargar sus notas llamando al otro ms de notas
+    public UserEntity createUser(String username){
+        userRepository.findByUsername(username)
+                .ifPresent(u -> {
+                    throw new ExceptionUserUsernameAlreadyExist();
+                });
 
-        //UserEntity user = userRepository.findById(idUser).orElseThrow(ExceptionNotUserFound::new);
-
+        return userRepository.save(UserEntity.builder()
+                        .username(username)
+                .notesId(new HashSet<>())
+                .createdAt(LocalDateTime.now()).build());
     }
 }
